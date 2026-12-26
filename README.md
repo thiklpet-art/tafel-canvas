@@ -15,7 +15,7 @@ Minimalistische, vollständig offline-fähige Browser-App als digitaler Tafelers
   - Doppelklick an beliebiger Stelle (oder `+ Textblock`) erstellt eine neue Textbox.
   - Verschieben am oberen Rahmen (`Shift` rastet am 25-px-Raster ein), Breitenanpassung am rechten Rand, Zoom von **50 % bis 200 %** mit exakter Koordinaten-Umrechnung, optionales Hintergrund-Raster und Verschieben per Hand-Werkzeug, `Leertaste + Ziehen` oder mittlerer Maustaste.
 - **Beamer- & Tafel-Formatierung:**
-  - Schwebende Werkzeugleiste mit großen Schriftgrößen (**18 px, 24 px, 32 px, 48 px**), **Fett (`Strg+B`)**, **Kursiv (`Strg+I`)**, **Unterstrichen (`Strg+U`)** und 4 semantischen Tafelfarben (**Schwarz/Kreideweiß, Rot, Blau, Grün**).
+  - Schwebende Werkzeugleiste mit großen Schriftgrößen (**18 px, 24 px, 32 px, 48 px**), **Fett (`Strg+B`)**, **Kursiv (`Strg+I`)**, **Unterstrichen (`Strg+U`)**, 4 semantischen Tafelfarben (**Schwarz/Kreideweiß, Rot, Blau, Grün**) sowie **Datum / Uhrzeit einfügen** (`Alt+Shift+D`, `Alt+Shift+T`, `Alt+Shift+F`).
   - **Kreidetafel-Modus (Dark Mode):** Hoher Kontrast auf dunkler Tafeloberfläche, kompatibel mit hellem Whiteboard-Modus und Druckansicht.
 - **Offline-Speicherung, Export/Import & Ordner-Sync:**
   - Automatisches Speichern im `localStorage` inkl. Migrationslogik für ältere Einzel-Tafel-Daten.
