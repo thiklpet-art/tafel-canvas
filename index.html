@@ -1318,11 +1318,21 @@
     <!-- TOP BAR: NOTEBOOK TABS + GLOBALE AKTIONEN -->
     <header class="topbar" role="banner">
       <div class="topbar-left">
-        <button id="btn-toggle-sidebar" class="icon-btn" title="Seitenleiste ein-/ausblenden" aria-label="Seitenleiste ein-/ausblenden">
+        <button id="btn-toggle-sidebar" class="icon-btn" title="Seitenleiste ein-/ausblenden (erscheint automatisch ab 2 Seiten)" aria-label="Seitenleiste ein-/ausblenden">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="16" rx="2"></rect>
             <line x1="9" y1="4" x2="9" y2="20"></line>
           </svg>
+        </button>
+
+        <button id="btn-topbar-add-page" class="icon-btn" title="Neue Seite im aktuellen Notebook anlegen (öffnet Seitenliste)" aria-label="Neue Seite anlegen" style="display: none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <line x1="9" y1="15" x2="15" y2="15"></line>
+          </svg>
+          <span class="hide-sm">+ Seite</span>
         </button>
 
         <div id="notebook-tabs" class="tabs-scroll" role="tablist" aria-label="Notebooks"></div>
@@ -1500,14 +1510,15 @@
         <!-- Lokaler Sync-Ordner (File System Access API) -->
         <div class="modal-section">
           <h4>Lokaler Ordner-Sync (z. B. Google Drive Desktop)</h4>
-          <p>Öffnet oder speichert direkt eine <code>.json</code>-Datei auf Ihrer Festplatte (Chromium / Edge).</p>
+          <p>Wählen Sie einen eigenen Unterordner (z. B. <code>Tafel-Canvas</code> in Google Drive), damit keine Dateien im Hauptverzeichnis landen. Chrome/Edge merkt sich Ihren zuletzt gewählten Ordner automatisch.</p>
           <div id="fs-sync-connected" class="sync-badge" style="display: none;">
             <span id="fs-sync-filename">Verbunden: —</span>
             <button id="btn-fs-disconnect" class="mini-icon-btn" title="Sync-Verbindung trennen">✕</button>
           </div>
           <div id="fs-sync-controls" class="btn-row">
+            <button id="btn-fs-pick-dir" class="btn btn-primary">Sync-Ordner wählen …</button>
             <button id="btn-fs-open" class="btn">Sync-Datei öffnen …</button>
-            <button id="btn-fs-save-as" class="btn">Neue Sync-Datei anlegen …</button>
+            <button id="btn-fs-save-as" class="btn">Neue Sync-Datei …</button>
             <button id="btn-fs-save-now" class="btn btn-primary" style="display: none;">Jetzt speichern</button>
           </div>
           <label id="fs-autosync-wrap" class="checkbox-label" style="display: none;">
@@ -1623,6 +1634,8 @@
       const ZOOM_STEP = 0.1;
       const VALID_SIZES = [18, 24, 32, 48];
       const VALID_INKS = ["default", "red", "blue", "green"];
+      const SYNC_PICKER_ID = "tafel-canvas-sync";
+      const SYNC_DEFAULT_FILENAME = "tafel-notebooks.json";
 
       /* =========================================================
          HILFSFUNKTIONEN (ID, ZEIT, SANITIZER)
@@ -1952,6 +1965,7 @@
       let isPanMode = false;
       let isSpacePressed = false;
       let popoverNotebookId = null;
+      let sidebarManualOverride = null; // null = automatisch (ab 2 Seiten sichtbar), "open" | "closed"
 
       // File System Access API State
       let syncFileHandle = null;
@@ -1975,6 +1989,7 @@
         notebookTabs: document.getElementById("notebook-tabs"),
         btnAddNotebook: document.getElementById("btn-add-notebook"),
         btnToggleSidebar: document.getElementById("btn-toggle-sidebar"),
+        btnTopbarAddPage: document.getElementById("btn-topbar-add-page"),
         btnToggleGrid: document.getElementById("btn-toggle-grid"),
         btnToggleTheme: document.getElementById("btn-toggle-theme"),
         iconTheme: document.getElementById("icon-theme"),
@@ -2025,6 +2040,7 @@
         fsSyncConnected: document.getElementById("fs-sync-connected"),
         fsSyncFilename: document.getElementById("fs-sync-filename"),
         btnFsDisconnect: document.getElementById("btn-fs-disconnect"),
+        btnFsPickDir: document.getElementById("btn-fs-pick-dir"),
         btnFsOpen: document.getElementById("btn-fs-open"),
         btnFsSaveAs: document.getElementById("btn-fs-save-as"),
         btnFsSaveNow: document.getElementById("btn-fs-save-now"),
@@ -2206,9 +2222,19 @@
         );
       }
 
+      function supportsDirectoryPicker() {
+        return (
+          typeof window.showDirectoryPicker === "function" &&
+          window.isSecureContext !== false
+        );
+      }
+
       function updateSyncModalUI() {
         const supported = supportsFileSystemAccess();
+        const dirSupported = supportsDirectoryPicker();
         const isFileProtocol = location.protocol === "file:";
+
+        el.btnFsPickDir.disabled = !dirSupported;
 
         if (!supported) {
           el.btnFsOpen.disabled = true;
@@ -2260,9 +2286,50 @@
         }
       }
 
+      async function pickSyncDirectory() {
+        try {
+          const dirHandle = await window.showDirectoryPicker({
+            id: SYNC_PICKER_ID,
+            startIn: "documents",
+            mode: "readwrite"
+          });
+          if (!dirHandle) return;
+
+          const fileHandle = await dirHandle.getFileHandle(SYNC_DEFAULT_FILENAME, { create: true });
+          const displayPath = (dirHandle.name ? dirHandle.name + "/" : "") + SYNC_DEFAULT_FILENAME;
+
+          const existingFile = await fileHandle.getFile();
+          const existingText = (await existingFile.text()).trim();
+          if (existingText) {
+            try {
+              const parsed = JSON.parse(existingText);
+              const migrated = migrateAnyPayload(parsed, dirHandle.name || "Sync-Ordner");
+              if (migrated) {
+                closeModal("file-modal-backdrop");
+                promptImportChoice(migrated, displayPath, fileHandle);
+                return;
+              }
+            } catch (_) {
+              // Leere oder ungültige Datei wird unten sauber neu geschrieben
+            }
+          }
+
+          syncFileHandle = fileHandle;
+          syncFileName = displayPath;
+          await writeToSyncFile(false);
+          updateSyncModalUI();
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          console.warn("showDirectoryPicker Fehler:", err);
+          showToast("Ordnerauswahl nicht möglich — nutzen Sie „Neue Sync-Datei …“ oder Export.");
+        }
+      }
+
       async function openSyncFile() {
         try {
           const [handle] = await window.showOpenFilePicker({
+            id: SYNC_PICKER_ID,
+            startIn: "documents",
             types: [{
               description: "Tafel-Canvas JSON",
               accept: { "application/json": [".json"] }
@@ -2291,7 +2358,9 @@
       async function saveAsNewSyncFile() {
         try {
           const handle = await window.showSaveFilePicker({
-            suggestedName: "tafel-notebooks.json",
+            id: SYNC_PICKER_ID,
+            startIn: "documents",
+            suggestedName: SYNC_DEFAULT_FILENAME,
             types: [{
               description: "Tafel-Canvas JSON",
               accept: { "application/json": [".json"] }
@@ -2299,14 +2368,14 @@
           });
           if (!handle) return;
           syncFileHandle = handle;
-          syncFileName = handle.name || "tafel-notebooks.json";
+          syncFileName = handle.name || SYNC_DEFAULT_FILENAME;
           await writeToSyncFile(false);
           updateSyncModalUI();
         } catch (err) {
           if (err && err.name === "AbortError") return;
           console.warn("showSaveFilePicker Fehler:", err);
           showToast("Direktes Speichern nicht möglich — lade JSON stattdessen herunter.");
-          downloadJson(serializeCollection(), "tafel-notebooks.json");
+          downloadJson(serializeCollection(), SYNC_DEFAULT_FILENAME);
         }
       }
 
@@ -2411,6 +2480,7 @@
         closeModal("import-modal-backdrop");
         activeBlockId = null;
         selectedBlockId = null;
+        sidebarManualOverride = null;
         renderAll();
         scheduleSave();
       }
@@ -2505,6 +2575,19 @@
       /* =========================================================
          RENDERING: THEME, GRID, SIDEBAR, NOTEBOOKS, PAGES, BLOCKS
          ========================================================= */
+      function isSidebarVisible() {
+        if (sidebarManualOverride === "open") return true;
+        if (sidebarManualOverride === "closed") return false;
+        return getActiveNotebook().pages.length > 1;
+      }
+
+      function updateSidebarVisibility() {
+        const open = isSidebarVisible();
+        el.sidebar.classList.toggle("is-collapsed", !open);
+        el.btnToggleSidebar.classList.toggle("is-active", open);
+        el.btnTopbarAddPage.style.display = open ? "none" : "inline-flex";
+      }
+
       function applySettingsUI() {
         const isDark = state.settings.theme === "dark";
         document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
@@ -2517,8 +2600,7 @@
         el.canvas.classList.toggle("has-grid", !!state.settings.showGrid);
         el.btnToggleGrid.classList.toggle("is-active", !!state.settings.showGrid);
 
-        el.sidebar.classList.toggle("is-collapsed", !state.settings.sidebarOpen);
-        el.btnToggleSidebar.classList.toggle("is-active", !!state.settings.sidebarOpen);
+        updateSidebarVisibility();
       }
 
       function renderNotebookTabs(editingNotebookId) {
@@ -3030,8 +3112,10 @@
         state.activePageId = validPage ? validPage.id : nb.pages[0].id;
         activeBlockId = null;
         selectedBlockId = null;
+        sidebarManualOverride = null;
         renderNotebookTabs();
         renderPageList();
+        updateSidebarVisibility();
         renderCanvasBlocks();
         scheduleSave();
       }
@@ -3043,8 +3127,10 @@
         state.activePageId = nb.pages[0].id;
         activeBlockId = null;
         selectedBlockId = null;
+        sidebarManualOverride = null;
         renderNotebookTabs(nb.id);
         renderPageList();
+        updateSidebarVisibility();
         renderCanvasBlocks();
         scheduleSave();
       }
@@ -3097,6 +3183,7 @@
           state.activePageId = nextNb.pages[0].id;
           activeBlockId = null;
           selectedBlockId = null;
+          sidebarManualOverride = null;
           renderAll();
           scheduleSave();
           showToast("Notebook gelöscht.");
@@ -3124,6 +3211,8 @@
         lastPageByNotebook.set(nb.id, pg.id);
         activeBlockId = null;
         selectedBlockId = null;
+        sidebarManualOverride = null;
+        updateSidebarVisibility();
         renderPageList(pg.id);
         renderCanvasBlocks();
         el.viewport.scrollLeft = 0;
@@ -3167,6 +3256,8 @@
           nb.updatedAt = now();
           activeBlockId = null;
           selectedBlockId = null;
+          sidebarManualOverride = null;
+          updateSidebarVisibility();
           renderPageList();
           renderCanvasBlocks();
           scheduleSave();
@@ -3742,10 +3833,11 @@
       function bindEvents() {
         // Topbar
         el.btnToggleSidebar.addEventListener("click", () => {
-          state.settings.sidebarOpen = !state.settings.sidebarOpen;
-          applySettingsUI();
-          scheduleSave();
+          sidebarManualOverride = isSidebarVisible() ? "closed" : "open";
+          updateSidebarVisibility();
         });
+
+        el.btnTopbarAddPage.addEventListener("click", addPage);
 
         el.btnAddNotebook.addEventListener("click", addNotebook);
 
@@ -3926,6 +4018,7 @@
         }, { passive: false });
 
         // Datei / Sync Modal Aktionen
+        el.btnFsPickDir.addEventListener("click", pickSyncDirectory);
         el.btnFsOpen.addEventListener("click", openSyncFile);
         el.btnFsSaveAs.addEventListener("click", saveAsNewSyncFile);
         el.btnFsSaveNow.addEventListener("click", () => writeToSyncFile(false));
