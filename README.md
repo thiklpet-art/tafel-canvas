@@ -9,7 +9,7 @@ Minimalistische, vollständig offline-fähige Browser-App als digitaler Tafelers
 - **Eine einzige Datei (`index.html`):** Inline HTML5, CSS3 und Vanilla JavaScript ohne externe Bibliotheken, CDNs, Webfonts oder Server-Abhängigkeiten.
 - **Notebooks & Seiten:**
   - Beliebig benennbare Notebook-Tabs (anlegen, umbenennen, per Drag & Drop umsortieren, mit Sicherheitsabfrage löschen).
-  - Eigene Tafelseiten pro Notebook in einer einklappbaren Seitenleiste.
+  - Eigene Tafelseiten pro Notebook in einer vertikalen Seitenleiste (blendet sich bei 1 Seite automatisch aus und erscheint ab 2 Seiten zum schnellen Wechseln automatisch; jederzeit manuell umschaltbar).
   - Saubere Datenstruktur: `notebooks: [{ id, name, updatedAt, pages: [{ id, title, updatedAt, blocks }] }]`.
 - **Endlos-Canvas & OneNote-Textblöcke:**
   - Doppelklick an beliebiger Stelle (oder `+ Textblock`) erstellt eine neue Textbox.
@@ -20,7 +20,7 @@ Minimalistische, vollständig offline-fähige Browser-App als digitaler Tafelers
 - **Offline-Speicherung, Export/Import & Ordner-Sync:**
   - Automatisches Speichern im `localStorage` inkl. Migrationslogik für ältere Einzel-Tafel-Daten.
   - JSON-Export (gesamte Sammlung oder einzelnes Notebook) und JSON-Import mit Auswahl (*Ersetzen* oder *Als neues Notebook anfügen*).
-  - Optionaler direkter Ordner-Sync (z. B. lokaler Google-Drive-Sync-Ordner) über die **File System Access API** in Chromium/Edge mit sauberem Fallback auf Download/Upload.
+  - Optionaler direkter Ordner-Sync (z. B. eigener Unterordner im lokalen Google-Drive-Sync-Ordner über **Sync-Ordner wählen** mit gespeicherter Ordnerauswahl per File System Access API in Chromium/Edge; sauberer Fallback auf Download/Upload).
   - Saubere Druck- und PDF-Ansicht (`Strg+P` / `@media print`) ohne Werkzeugleisten.
 
 ## Lokale Offline-Nutzung
